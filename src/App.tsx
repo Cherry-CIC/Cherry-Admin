@@ -1,3 +1,4 @@
+import { Reports } from './Reports';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, User } from 'firebase/auth';
@@ -19,6 +20,7 @@ import {
   LogOut,
   Package,
   RefreshCw,
+  Flag,
   Search,
   ShoppingBag,
   X,
@@ -31,6 +33,7 @@ const navItems = [
   { label: 'Shipments', icon: Bell, active: false },
   { label: 'Orders', icon: ShoppingBag, active: false },
   { label: 'Products', icon: Package, active: false },
+  { label: 'Reports', icon: Flag, active: false },
   { label: 'Users', icon: Bell, active: false },
 ];
 
@@ -104,7 +107,7 @@ function Dashboard({ user }: { user: User }) {
     <div className="sidebar-footer"><button className="nav-item"><CircleHelp size={18} />Help</button><button className="nav-item" onClick={() => signOut(auth)}><LogOut size={18} />Sign out</button></div>
   </aside><main className="main-content">
     <header className="topbar"><div><span className="eyebrow">Operations</span><h2>{active}</h2></div><div className="user-chip"><span className="avatar">{(user.email ?? 'A')[0].toUpperCase()}</span><span>{user.email}</span></div></header>
-    {active === 'Shipments' ? <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Fulfilment</span><h3>Shipments</h3><p className="muted">Monitor delivery and resend QR emails when needed.</p></div></div><ShipmentTable shipments={shipments.items} loading={shipments.isLoading} error={shipments.error as Error | null} page={shipments} /></section> : active === 'Orders' ? <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Commerce</span><h3>Orders</h3><p className="muted">Payment and fulfilment activity across Cherry.</p></div></div><EntityTable type="orders" data={orders.items} loading={orders.isLoading} error={orders.error as Error | null} page={orders} /></section> : active === 'Products' ? <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Catalogue</span><h3>Products</h3><p className="muted">Listings, sellers, donation targets, and sale status.</p></div></div><ProductTable products={products.items} loading={products.isLoading} error={products.error as Error | null} page={products} /></section> : active === 'Users' ? <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Community</span><h3>Users</h3><p className="muted">Registered Cherry accounts.</p></div></div><EntityTable type="users" data={users.items} loading={users.isLoading} error={users.error as Error | null} page={users} /></section> : active !== 'Overview' ? <EmptySection title={active} /> : <>
+    {active === 'Reports' ? <Reports key={user.uid} userId={user.uid} /> : active === 'Shipments' ? <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Fulfilment</span><h3>Shipments</h3><p className="muted">Monitor delivery and resend QR emails when needed.</p></div></div><ShipmentTable shipments={shipments.items} loading={shipments.isLoading} error={shipments.error as Error | null} page={shipments} /></section> : active === 'Orders' ? <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Commerce</span><h3>Orders</h3><p className="muted">Payment and fulfilment activity across Cherry.</p></div></div><EntityTable type="orders" data={orders.items} loading={orders.isLoading} error={orders.error as Error | null} page={orders} /></section> : active === 'Products' ? <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Catalogue</span><h3>Products</h3><p className="muted">Listings, sellers, donation targets, and sale status.</p></div></div><ProductTable products={products.items} loading={products.isLoading} error={products.error as Error | null} page={products} /></section> : active === 'Users' ? <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Community</span><h3>Users</h3><p className="muted">Registered Cherry accounts.</p></div></div><EntityTable type="users" data={users.items} loading={users.isLoading} error={users.error as Error | null} page={users} /></section> : active !== 'Overview' ? <EmptySection title={active} /> : <>
       <section className="summary-grid"><Summary label="Products" value={products.total ?? '—'} /><Summary label="Shipments" value={shipments.total ?? '—'} /><Summary label="Orders" value={orders.total ?? '—'} /><Summary label="Users" value={users.total ?? '—'} /></section>
       <section className="content-section"><div className="section-heading"><div><span className="eyebrow">Fulfilment</span><h3>Shipments needing attention</h3><p className="muted">Open the Shipments section to review and resend QR emails.</p></div><button className="icon-button" title="Refresh" onClick={() => queryClient.invalidateQueries({ queryKey: ['admin-shipment-attention'] })}><RefreshCw size={17} /></button></div><ShipmentTable shipments={attentionShipments.items} loading={attentionShipments.isLoading} error={attentionShipments.error as Error | null} page={attentionShipments} /></section></>}
   </main></div>;

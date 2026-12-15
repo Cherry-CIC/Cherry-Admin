@@ -2,10 +2,10 @@ import { auth } from './firebase';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api';
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function authenticatedFetch(path: string, init?: RequestInit) {
   const token = await auth.currentUser?.getIdToken();
   if (!token) throw new Error('You are not signed in');
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  return fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -13,6 +13,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await authenticatedFetch(path, init);
   const payload = await response.json();
   if (!response.ok || payload.success === false) {
     throw new Error(payload.error ?? payload.message ?? 'Request failed');
@@ -88,3 +92,50 @@ export const getAdminOrders = (cursor?: string) => request<AdminPage<AdminOrder>
 export const getAdminUsers = (cursor?: string) => request<AdminPage<AdminUser>>(`/admin/users${pageQuery(cursor)}`);
 export const getAdminProducts = (cursor?: string) => request<AdminPage<AdminProduct>>(`/admin/products${pageQuery(cursor)}`);
 export const getAdminShipments = (cursor?: string, attention = false) => request<AdminPage<AdminShipment>>(`/admin/shipments${pageQuery(cursor)}${attention ? '&attention=true' : ''}`);
+
+export type ReportStatus = 'open' | 'reviewing' | 'resolved' | 'rejected';
+export interface Listing {
+  state: 'live' | 'sold' | 'unlisted' | 'hidden' | 'deleted' | 'unavailable';
+  name?: string;
+  userId?: string;
+  price?: number;
+  description?: string;
+  imageCount?: number;
+  pending?: boolean;
+  removedAt?: string;
+  purgeAt?: string;
+  appeal?: boolean;
+}
+export interface AdminReport {
+  id: string;
+  targetType: 'product' | 'charity' | 'user';
+  targetId: string;
+  reason: string;
+  message?: string;
+  status: ReportStatus;
+  createdAt: string;
+  updatedAt: string;
+  adminNote?: string;
+  listing?: Listing;
+}
+const reportPath = (id: string) => '/admin/reports/' + encodeURIComponent(id);
+export const getReports = (status: string, cursor?: string) =>
+  request<{ reports: AdminReport[]; nextCursor: string | null }>(
+    '/admin/reports' + pageQuery(cursor, 15) + (status ? '&status=' + status : ''),
+    { cache: 'no-store' },
+  );
+export const getReport = (id: string) =>
+  request<{ report: AdminReport; listing: Listing | null }>(reportPath(id), { cache: 'no-store' });
+export const updateReport = (report: AdminReport, status: ReportStatus, note: string, retainForAppeal: boolean, deleted: boolean) =>
+  request(reportPath(report.id) + '/status', {
+    method: 'PATCH', body: JSON.stringify({ status, note, retainForAppeal, expected: {updatedAt: report.updatedAt, deleted} }),
+  });
+export const hideListing = (id: string) =>
+  request('/admin/moderation/products/' + encodeURIComponent(id), {
+    method: 'PATCH', body: JSON.stringify({ action: 'hide', reason: 'reported_listing' }),
+  });
+export async function getPhoto(id: string, index: number, signal: AbortSignal) {
+  const response = await authenticatedFetch(reportPath(id) + '/photos/' + index, { signal, cache: 'no-store' });
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('image/')) throw new Error('Photo unavailable');
+  return response.blob();
+}
