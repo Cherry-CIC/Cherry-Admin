@@ -34,13 +34,18 @@ Local development uses the dev backend by default.
 
 ## Reports
 
-Deploy [backend PR #92](https://github.com/Cherry-CIC/cherry-Backend/pull/92) before this dashboard. Pushing to main triggers the production deployment workflow.
+The current backend supports review without [backend #92](https://github.com/Cherry-CIC/cherry-Backend/pull/92).
 
-- Select Reports, filter by status and open a case. Photos use authenticated admin requests and temporary local previews. Refresh before acting if a listing has changed.
-- To hide an active listing, save any edits first. Hiding requires confirmation and leaves the report open. The moderation reason is a fixed code, separate from the private note.
-- When a seller deletes an eligible listing, open and reviewing reports close automatically. Find them under Resolved. The read-only view shows “Removed by seller” and the report and closure dates. Earlier moderator decisions keep their original status.
-- Manual closure removes the reporter ID and message unless held. Product reports closed through the new API are due for removal after three calendar months unless reopened or held. Reopening cannot recover discarded information.
+- Choose Reports, filter by status and select a case. Match the target ID and check the listing details where available. Record a decision without personal details and choose Save changes. Refresh discards unsaved edits.
+- Use one reviewer per case. The dashboard checks for changes before saving. The current backend cannot prevent a simultaneous update between that check and the write.
+- Resolved and Rejected close a report. Closing a report does not delete the listing, remove the message or start a retention timer on the current backend. Other reports, sales, pending payments, moderation and retention holds can still prevent deletion.
 
-### Check in development
+### With backend #92
 
-Use disposable listings and a test admin. Delete an item with two outstanding reports. Check that both appear under Resolved without photos, notes or actions. Try saving from a tab opened before deletion, then refresh. Verify active listing photos, notes, status changes and hiding. Check non-admin access and the queue at desktop and mobile widths.
+When the API supplies listing context, active listings support authenticated photo previews and hiding with confirmation. Hiding leaves the report open. Only an explicit seller-removal decision shows “Removed by seller” and a read-only view. A later listing deletion does not replace a moderator’s decision. Follow any closure warning and removal date shown by the dashboard. Reopening cannot recover discarded information.
+
+### Verification and release
+
+Use disposable data and a test admin. Check filtering, pagination, missing listings and access denial. Disconnect and reconnect with a draft. Switch accounts during a save and check that no decision is sent under the second account. Change a case in a second tab and check that the first tab refuses a stale save. Resolve the last open report and check that the seller can delete an otherwise eligible listing.
+
+Pushing to main deploys production. A manual deployment from a feature branch will be replaced by the next deployment from main. To roll back a branch deployment, run the production workflow from the last known good main revision.

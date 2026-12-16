@@ -38,24 +38,42 @@ const navItems = [
 ];
 
 export function App() {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  useEffect(() => onAuthStateChanged(auth, async (next) => {
-    if (next) {
-      const token = await next.getIdTokenResult();
-      if (token.claims.admin === true) {
-        setUser(next);
-      } else {
-        await signOut(auth);
+  useEffect(() => {
+    let activeUid: string | null = null;
+    return onAuthStateChanged(auth, async (next) => {
+      const nextUid = next?.uid ?? null;
+      if (nextUid !== activeUid) {
+        setUser(null);
+        setLoading(!!next);
+        queryClient.clear();
+        activeUid = nextUid;
+      }
+      try {
+        if (next) {
+          const token = await next.getIdTokenResult();
+          if (auth.currentUser?.uid !== next.uid) return;
+          if (token.claims.admin === true) {
+            setUser(next);
+          } else {
+            await signOut(auth);
+            if (auth.currentUser) return;
+            setUser(null);
+          }
+        } else {
+          setUser(null);
+        }
+      } catch {
+        if (auth.currentUser?.uid !== nextUid) return;
         setUser(null);
       }
-    } else {
-      setUser(null);
-    }
-    setLoading(false);
-  }), []);
+      setLoading(false);
+    });
+  }, [queryClient]);
   if (loading) return <div className="loading-screen">Loading Cherry Admin</div>;
-  return user ? <Dashboard user={user} /> : <Login />;
+  return user ? <Dashboard key={user.uid} user={user} /> : <Login />;
 }
 
 function Login() {

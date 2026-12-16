@@ -89,7 +89,7 @@
   text-transform: capitalize;
 }
 .report-badge.open,
-.warning {
+.reports .warning {
   background: #fff4dd;
   color: #784705;
 }
@@ -119,7 +119,7 @@
   border-radius: 8px;
 }
 .report-reason,
-.warning,
+.reports .warning,
 .report-success {
   padding: 13px;
   border-radius: 8px;
