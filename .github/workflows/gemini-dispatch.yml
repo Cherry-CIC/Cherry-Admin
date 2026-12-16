@@ -1,0 +1,145 @@
+name: '🔀 Gemini Dispatch'
+
+on:
+  pull_request_review_comment:
+    types:
+      - 'created'
+  pull_request_review:
+    types:
+      - 'submitted'
+  pull_request:
+    types:
+      - 'opened'
+      - 'ready_for_review'
+  issue_comment:
+    types:
+      - 'created'
+
+defaults:
+  run:
+    shell: 'bash'
+
+jobs:
+  dispatch:
+    # For PRs: auto-review non-fork, non-draft PRs on open / ready_for_review
+    # For comments: run when an OWNER/MEMBER/COLLABORATOR mentions @gemini-cli
+    if: |-
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.fork == false &&
+        github.event.pull_request.draft == false
+      ) || (
+        github.event.sender.type == 'User' &&
+        contains(github.event.comment.body || github.event.review.body || '', '@gemini-cli') &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association || github.event.review.author_association)
+      )
+    runs-on: 'ubuntu-latest'
+    permissions:
+      contents: 'read'
+      issues: 'write'
+      pull-requests: 'write'
+    outputs:
+      command: '${{ steps.extract_command.outputs.command }}'
+      additional_context: '${{ steps.extract_command.outputs.additional_context }}'
+      issue_number: '${{ github.event.pull_request.number || github.event.issue.number }}'
+    steps:
+      - name: 'Extract command'
+        id: 'extract_command'
+        uses: 'actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea' # v7
+        env:
+          EVENT_NAME: '${{ github.event_name }}'
+          IS_PR: '${{ !!(github.event.pull_request || github.event.issue.pull_request) }}'
+          REQUEST: '${{ github.event.comment.body || github.event.review.body || '''' }}'
+        with:
+          script: |
+            const eventName = process.env.EVENT_NAME;
+            const isPr = process.env.IS_PR === 'true';
+            const raw = (process.env.REQUEST || '').trim();
+
+            if (eventName === 'pull_request') {
+              core.setOutput('command', 'review');
+              core.setOutput('additional_context', '');
+              return;
+            }
+
+            const idx = raw.indexOf('@gemini-cli');
+            const tail = idx >= 0 ? raw.slice(idx + '@gemini-cli'.length).trim() : '';
+            const reviewMatch = tail.match(/^\/?review\b(.*)$/is);
+
+            if (isPr && (tail === '' || reviewMatch)) {
+              core.setOutput('command', 'review');
+              core.setOutput('additional_context', reviewMatch ? reviewMatch[1].trim() : '');
+            } else if (idx >= 0) {
+              core.setOutput('command', 'invoke');
+              core.setOutput('additional_context', tail);
+            } else {
+              core.setOutput('command', 'fallthrough');
+              core.setOutput('additional_context', '');
+            }
+
+      - name: 'Acknowledge comment request'
+        if: |-
+          ${{ github.event_name != 'pull_request' && steps.extract_command.outputs.command != 'fallthrough' }}
+        env:
+          GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN || github.token }}'
+          ISSUE_NUMBER: '${{ github.event.pull_request.number || github.event.issue.number }}'
+          MESSAGE: |-
+            🤖 Hi @${{ github.actor }}, Gemini is reviewing your request now — track progress [in the workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
+          REPOSITORY: '${{ github.repository }}'
+        run: |-
+          gh issue comment "${ISSUE_NUMBER}" \
+            --body "${MESSAGE}" \
+            --repo "${REPOSITORY}"
+
+  review:
+    needs: 'dispatch'
+    if: |-
+      ${{ needs.dispatch.outputs.command == 'review' }}
+    uses: './.github/workflows/gemini-review.yml'
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+      issues: 'write'
+      pull-requests: 'write'
+    with:
+      additional_context: '${{ needs.dispatch.outputs.additional_context }}'
+    secrets: 'inherit'
+
+  invoke:
+    needs: 'dispatch'
+    if: |-
+      ${{ needs.dispatch.outputs.command == 'invoke' }}
+    uses: './.github/workflows/gemini-invoke.yml'
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+      issues: 'write'
+      pull-requests: 'write'
+    with:
+      additional_context: '${{ needs.dispatch.outputs.additional_context }}'
+    secrets: 'inherit'
+
+  fallthrough:
+    needs:
+      - 'dispatch'
+      - 'review'
+      - 'invoke'
+    if: |-
+      ${{ always() && !cancelled() && (failure() || needs.dispatch.outputs.command == 'fallthrough') }}
+    runs-on: 'ubuntu-latest'
+    permissions:
+      contents: 'read'
+      issues: 'write'
+      pull-requests: 'write'
+    steps:
+      - name: 'Send failure comment'
+        env:
+          GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN || github.token }}'
+          ISSUE_NUMBER: '${{ github.event.pull_request.number || github.event.issue.number }}'
+          MESSAGE: |-
+            🤖 Sorry @${{ github.actor }}, Gemini couldn't finish this run. Check [the workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details.
+          REPOSITORY: '${{ github.repository }}'
+        run: |-
+          gh issue comment "${ISSUE_NUMBER}" \
+            --body "${MESSAGE}" \
+            --repo "${REPOSITORY}"

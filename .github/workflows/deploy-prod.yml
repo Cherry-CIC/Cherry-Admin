@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths-ignore:
+      - '.github/**'
+      - '.gitignore'
+      - 'GEMINI.md'
 
 env:
   PROJECT_ID: cherry-prod-d513e
