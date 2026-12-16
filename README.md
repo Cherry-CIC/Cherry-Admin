@@ -38,9 +38,9 @@ Deploy [backend PR #92](https://github.com/Cherry-CIC/cherry-Backend/pull/92) be
 
 - Select Reports, filter by status and open a case. Photos use authenticated admin requests and temporary local previews. Refresh before acting if a listing has changed.
 - To hide an active listing, save any edits first. Hiding requires confirmation and leaves the report open. The moderation reason is a fixed code, separate from the private note.
-- Closing a product report removes the reporter ID and message unless held. Closing the final report also removes a deleted listing's photos and details unless held or needed for an appeal. Record the reason before choosing appeal retention. Reopening cannot recover discarded evidence.
-- Decisions and any appeal evidence expire three calendar months after final closure unless held. See the backend retention guide for operational checks.
+- When a seller deletes an eligible listing, open and reviewing reports close automatically. Find them under Resolved. The read-only view shows “Removed by seller” and the report and closure dates. Earlier moderator decisions keep their original status.
+- Manual closure removes the reporter ID and message unless held. Product reports closed through the new API are due for removal after three calendar months unless reopened or held. Reopening cannot recover discarded information.
 
 ### Check in development
 
-Use disposable listings with a test admin. Verify a reported item can be deleted, its report shows Deleted by seller and no Hide button appears. Check the photo, note and status controls. Try a second report on the same item, closing with and without an appeal, a stale edit from another tab, a missing photo and a user without admin access. Check the queue at desktop and mobile widths.
+Use disposable listings and a test admin. Delete an item with two outstanding reports. Check that both appear under Resolved without photos, notes or actions. Try saving from a tab opened before deletion, then refresh. Verify active listing photos, notes, status changes and hiding. Check non-admin access and the queue at desktop and mobile widths.

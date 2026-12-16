@@ -101,10 +101,7 @@ export interface Listing {
   price?: number;
   description?: string;
   imageCount?: number;
-  pending?: boolean;
   removedAt?: string;
-  purgeAt?: string;
-  appeal?: boolean;
 }
 export interface AdminReport {
   id: string;
@@ -116,6 +113,9 @@ export interface AdminReport {
   createdAt: string;
   updatedAt: string;
   adminNote?: string;
+  resolution?: 'removed_by_seller';
+  resolvedAt?: string;
+  purgeAt?: string;
   listing?: Listing;
 }
 const reportPath = (id: string) => '/admin/reports/' + encodeURIComponent(id);
@@ -126,9 +126,9 @@ export const getReports = (status: string, cursor?: string) =>
   );
 export const getReport = (id: string) =>
   request<{ report: AdminReport; listing: Listing | null }>(reportPath(id), { cache: 'no-store' });
-export const updateReport = (report: AdminReport, status: ReportStatus, note: string, retainForAppeal: boolean, deleted: boolean) =>
+export const updateReport = (report: AdminReport, status: ReportStatus, note: string) =>
   request(reportPath(report.id) + '/status', {
-    method: 'PATCH', body: JSON.stringify({ status, note, retainForAppeal, expected: {updatedAt: report.updatedAt, deleted} }),
+    method: 'PATCH', body: JSON.stringify({ status, note, expected: { updatedAt: report.updatedAt } }),
   });
 export const hideListing = (id: string) =>
   request('/admin/moderation/products/' + encodeURIComponent(id), {

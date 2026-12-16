@@ -8,7 +8,7 @@ import './reports.css';
 const statuses: ReportStatus[] = ['open', 'reviewing', 'resolved', 'rejected'];
 const labels = {
   live: 'Active',
-  deleted: 'Deleted by seller',
+  deleted: 'Removed by seller',
   sold: 'Sold',
   unlisted: 'Unlisted',
   hidden: 'Hidden',
@@ -22,6 +22,8 @@ const date = (value: string) =>
   });
 const tidy = (s: string) => s.replaceAll('_', ' ');
 const closed = (s: ReportStatus) => s === 'resolved' || s === 'rejected';
+const removed = (report: AdminReport) =>
+  report.resolution === 'removed_by_seller' || report.listing?.state === 'deleted';
 const privateQuery = { gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: false };
 
 export function Reports({ userId }: { userId: string }) {
@@ -95,12 +97,20 @@ export function Reports({ userId }: { userId: string }) {
             onClick={() => choose(item.id)}
           >
             <span>
-              <strong>{item.listing?.name || item.targetType + ' · ' + item.targetId}</strong>
+              <strong>
+                {removed(item)
+                  ? labels.deleted
+                  : item.listing?.name || item.targetType + ' · ' + item.targetId}
+              </strong>
               <b className={'report-badge ' + item.status}>{item.status}</b>
             </span>
-            <span>{tidy(item.reason)}</span>
+            {!removed(item) && <span>{tidy(item.reason)}</span>}
             <span>
-              {item.listing && <small>{labels[item.listing.state]}</small>}
+              {removed(item) ? (
+                <small>Listing report</small>
+              ) : (
+                item.listing && <small>{labels[item.listing.state]}</small>
+              )}
               <time>{date(item.createdAt)}</time>
             </span>
           </button>
@@ -171,6 +181,29 @@ function Detail({ id, userId, ...callbacks }: { id: string; userId: string } & C
       </section>
     );
   if (!query.data) return <p role="status">Loading details…</p>;
+  const { report, listing } = query.data;
+  if (removed(report) || listing?.state === 'deleted') {
+    const closedAt = report.resolvedAt ?? listing?.removedAt;
+    return (
+      <section className="content-section report-detail" aria-label="Report details">
+        <span className="eyebrow">Listing report</span>
+        <h3>{labels.deleted}</h3>
+        <p>
+          The report closed automatically when the seller removed the listing. No further action is
+          needed.
+        </p>
+        <p className="report-meta">
+          Reported {date(report.createdAt)}
+          {closedAt && (
+            <>
+              <br />
+              Closed {date(closedAt)}
+            </>
+          )}
+        </p>
+      </section>
+    );
+  }
   return <Review key={query.dataUpdatedAt} {...callbacks} {...query.data} />;
 }
 
@@ -210,16 +243,11 @@ function Review({
   const client = useQueryClient();
   const [status, setStatus] = useState(report.status);
   const [note, setNote] = useState(report.adminNote ?? '');
-  const [retain, setRetain] = useState(false);
   const closing = !closed(report.status) && closed(status);
-  const deleted = listing?.state === 'deleted';
-  const canRetain = closing && deleted && !!listing?.name && !listing.appeal;
   const save = useMutation({
     gcTime: 0,
     mutationFn: (hide: boolean) =>
-      hide
-        ? hideListing(report.targetId)
-        : updateReport(report, status, note.trim(), canRetain && retain, deleted),
+      hide ? hideListing(report.targetId) : updateReport(report, status, note.trim()),
     onMutate: () => {
       setBusy(true);
       setFeedback('');
@@ -245,17 +273,12 @@ function Review({
         {typeof listing?.price === 'number' && '£' + listing.price.toFixed(2) + ' · '}
         {listing?.userId && 'Seller ' + listing.userId + ' · '}Reported {date(report.createdAt)}
       </p>
-      {listing?.removedAt && <p>Removed {date(listing.removedAt)}</p>}
-      {listing?.pending ? (
-        <p>Photos are being transferred. Refresh shortly.</p>
-      ) : (
-        !!listing?.imageCount && (
-          <div className="report-photos">
-            {Array.from({ length: listing.imageCount }, (_, index) => (
-              <Photo key={index} id={report.id} index={index} />
-            ))}
-          </div>
-        )
+      {!!listing?.imageCount && (
+        <div className="report-photos">
+          {Array.from({ length: listing.imageCount }, (_, index) => (
+            <Photo key={index} id={report.id} index={index} />
+          ))}
+        </div>
       )}
       {listing?.description && <p>{listing.description}</p>}
       <div className="report-reason">
@@ -278,7 +301,6 @@ function Review({
           <select
             value={status}
             onChange={(e) => {
-              setRetain(false);
               setStatus(e.target.value as ReportStatus);
             }}
           >
@@ -299,24 +321,13 @@ function Review({
             placeholder="Record the decision without personal details"
           />
         </label>
-        {canRetain && (
-          <label className="appeal">
-            <input type="checkbox" checked={retain} onChange={(e) => setRetain(e.target.checked)} />
-            Keep listing evidence for an appeal (reason required)
-          </label>
-        )}
         {closing && report.targetType === 'product' && (
           <p className="warning">
-            Closing removes the reporter’s details and message unless held.{' '}
-            {deleted &&
-              !listing?.appeal &&
-              !retain &&
-              'Closing the last report also removes the saved listing and photos unless retained for an appeal.'}
+            Closing removes the reporter’s details and message unless the report is on hold.
           </p>
         )}
-        {listing?.appeal && <p>Listing evidence retained for an appeal.</p>}
-        {listing?.purgeAt && (
-          <p>Scheduled for removal on {date(listing.purgeAt)} unless reopened or held.</p>
+        {report.purgeAt && (
+          <p>Scheduled for removal on {date(report.purgeAt)} unless reopened or held.</p>
         )}
         {save.isError && (
           <p role="alert">Couldn’t save this change. Refresh the report and check its current status.</p>
@@ -326,9 +337,7 @@ function Review({
             type="submit"
             className="primary-button"
             disabled={
-              save.isPending ||
-              (canRetain && retain && !note.trim()) ||
-              (status === report.status && note.trim() === (report.adminNote ?? ''))
+              save.isPending || (status === report.status && note.trim() === (report.adminNote ?? ''))
             }
           >
             Save changes

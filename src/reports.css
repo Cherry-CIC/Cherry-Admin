@@ -13,8 +13,7 @@
 }
 .report-tools,
 .report-row span,
-.report-actions,
-.reports .appeal {
+.report-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -143,14 +142,9 @@
   margin: 0;
   font-size: 13px;
 }
-.reports .appeal,
 .report-actions {
   justify-content: flex-start;
   flex-wrap: wrap;
-}
-.appeal input {
-  width: 18px;
-  height: 18px;
 }
 .reports [role='alert'] {
   color: #8c2727;
